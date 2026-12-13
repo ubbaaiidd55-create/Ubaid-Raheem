@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Melt Charge Calculator</title>
+<meta name="claude:search" content="Melt charge calculator for non-ferrous alloys. Choose a base metal and purity, enter the target alloy composition, pick or auto-suggest master alloys, and get the weight of base metal and each master alloy for a 1 kg melt or any casting weight. Also known as master alloy calculator or alloy charge calculation.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#5d6773;--ac:#c2410c;--bd:#d9dde3;--ok:#15803d;--in:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171b;--card:#1d2127;--tx:#e8eaed;--mu:#9aa4af;--ac:#fb923c;--bd:#323943;--ok:#4ade80;--in:#14171b}}
+:root[data-theme="dark"]{--bg:#14171b;--card:#1d2127;--tx:#e8eaed;--mu:#9aa4af;--ac:#fb923c;--bd:#323943;--ok:#4ade80;--in:#14171b}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:22px;margin:0 0 2px}
+.sub{color:var(--mu);margin:0 0 16px}
+section{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ac);margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mu);margin-bottom:3px}
+input,select,button{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;max-width:100%}
+.g{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.g>div{flex:1 1 150px}
+.g input,.g select{width:100%}
+.row{display:grid;grid-template-columns:70px 90px 1fr 36px;gap:8px;margin-bottom:8px;align-items:center}
+.row .rec,.row .cu{grid-column:2/4}
+.row input,.row select{width:100%}
+button{cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600;padding:10px 18px}
+.x{padding:6px 0}
+.sm{font-size:13px;color:var(--mu)}
+.hd{display:grid;grid-template-columns:70px 90px 1fr 36px;gap:8px;font-size:12px;color:var(--mu);margin-bottom:4px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:420px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mu);font-weight:600}
+tr.t td{font-weight:700;border-top:2px solid var(--bd)}
+.big{font-weight:700;color:var(--ok)}
+.err{color:#dc2626;font-weight:600;margin-top:8px}
+.note{font-size:13px;color:var(--mu);margin:8px 0 0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:520px){.row{grid-template-columns:60px 80px 1fr 32px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Melt Charge Calculator</h1>
+<p class="sub">Non-ferrous alloys: base metal and master alloy weights for a required composition.</p>
+
+<section>
+<h2>1. Base metal and purity</h2>
+<div class="g">
+<div><label for="base">Base metal</label><select id="base"></select></div>
+<div id="oth" hidden><label for="osym">Element symbol</label><input id="osym" placeholder="e.g. Ni" maxlength="2"></div>
+<div><label for="pur">Purity (%)</label><input id="pur" type="number" step="any" value="99.7"></div>
+<div><label for="pre">Alloy preset (optional)</label><select id="pre"></select></div>
+</div>
+</section>
+
+<section>
+<h2>2. Required composition and master alloys</h2>
+<div class="hd"><span>Element</span><span>wt%</span><span>Master alloy / addition</span><span></span></div>
+<div id="rows"></div>
+<div class="acts">
+<button id="add">+ Add element</button>
+<button id="sug">Suggest master alloys</button>
+</div>
+<p class="note">The balance is the base metal. “Suggest” picks the recommended master alloy for each element; you can still change any of them.</p>
+</section>
+
+<section>
+<h2>3. Casting weight and losses</h2>
+<div class="g">
+<div><label for="wt">Casting weight</label><input id="wt" type="number" step="any" value="1000"></div>
+<div><label for="un">Unit</label><select id="un"><option value="1">g</option><option value="1000">kg</option></select></div>
+<div><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;color:var(--tx)"><input type="checkbox" id="rc" style="width:auto"> Apply melt recovery (burn-off)</label></div>
+</div>
+<p class="note">With recovery on, a recovery % field appears for each element. Volatile elements such as Mg and Zn are charged in extra to make up the expected loss.</p>
+<div class="acts"><button class="p" id="go">Calculate charge</button></div>
+<div id="err" class="err"></div>
+</section>
+
+<section id="out" hidden>
+<h2>Result</h2>
+<div id="res"></div>
+<div class="acts"><button id="cp">Copy report</button></div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const BASES={Al:["Aluminium",99.7],Cu:["Copper",99.95],Mg:["Magnesium",99.9],Zn:["Zinc",99.99]};
+const M=(n,f,c,p)=>({n,f,c,p});
+const MA=[
+M("Al-50Cu","Al",{Cu:50},1),M("Al-33Cu","Al",{Cu:33}),M("Al-20Si","Al",{Si:20}),M("Al-50Si","Al",{Si:50}),
+M("Al-10Mn","Al",{Mn:10}),M("Al-20Mn","Al",{Mn:20},1),M("Al-75Mn (tablets)","Al",{Mn:75}),
+M("Al-10Fe","Al",{Fe:10}),M("Al-20Fe","Al",{Fe:20},1),M("Al-10Cr","Al",{Cr:10}),M("Al-20Cr","Al",{Cr:20},1),
+M("Al-10Ni","Al",{Ni:10}),M("Al-20Ni","Al",{Ni:20},1),M("Al-10Ti","Al",{Ti:10},1),M("Al-5Ti-1B","Al",{Ti:5,B:1}),
+M("Al-5B","Al",{B:5},1),M("Al-5Zr","Al",{Zr:5}),M("Al-15Zr","Al",{Zr:15},1),M("Al-10Sr","Al",{Sr:10},1),
+M("Al-10V","Al",{V:10},1),M("Al-2Sc","Al",{Sc:2},1),M("Al-50Mg","Al",{Mg:50}),
+M("Cu-15P","Cu",{P:15},1),M("Cu-10P","Cu",{P:10}),M("Cu-10Fe","Cu",{Fe:10},1),M("Cu-30Mn","Cu",{Mn:30},1),
+M("Cu-30Si","Cu",{Si:30},1),M("Cu-10Si","Cu",{Si:10}),M("Cu-4Be","Cu",{Be:4},1),M("Cu-10Cr","Cu",{Cr:10},1),
+M("Cu-10Zr","Cu",{Zr:10},1),M("Cu-30Ni","Cu",{Ni:30}),M("Cu-50Al","Cu",{Al:50}),
+M("Mg-30Zr","Mg",{Zr:30},1),M("Mg-30Gd","Mg",{Gd:30},1),M("Mg-30Y","Mg",{Y:30},1),M("Mg-25Nd","Mg",{Nd:25},1),
+M("Mg-25Mn","Mg",{Mn:25}),M("Mg-20Ca","Mg",{Ca:20},1),M("Mg-30Sr","Mg",{Sr:30},1),
+M("Zn-20Cu","Zn",{Cu:20})];
+const PURE={Al:99.7,Cu:99.9,Zn:99.9,Mg:99.8,Sn:99.9,Pb:99.9,Ni:99.9,Ag:99.9,Si:98,Mn:99.8,Fe:99.8,Ti:99.5,Cr:99.5,Co:99.8,Cd:99.9,Bi:99.9,Sb:99.9};
+const PREF_PURE=["Mg","Zn","Sn","Pb","Ni","Cd","Ag","Cu","Al","Si"];
+const TR={Mg:92,Zn:95,Mn:95,Si:97,Cr:90,Ti:90,Zr:70,Sr:85,P:80,Be:90,Sn:98,Pb:98,Ca:70,Gd:90,Y:85,Nd:90,Cd:90};
+const PRE={
+Al:{"A356 (Al-7Si-0.35Mg)":{Si:7,Mg:.35},"2024 (Al-4.4Cu-1.5Mg-0.6Mn)":{Cu:4.4,Mg:1.5,Mn:.6},"6061 (Al-1Mg-0.6Si-0.28Cu-0.2Cr)":{Mg:1,Si:.6,Cu:.28,Cr:.2},"7075 (Al-5.6Zn-2.5Mg-1.6Cu-0.23Cr)":{Zn:5.6,Mg:2.5,Cu:1.6,Cr:.23},"Al-12Si (eutectic)":{Si:12}},
+Cu:{"Brass 70/30 (Cu-30Zn)":{Zn:30},"Brass 60/40 (Cu-40Zn)":{Zn:40},"Tin bronze (Cu-10Sn)":{Sn:10},"Cupronickel 90/10":{Ni:10,Fe:1.5,Mn:.8}},
+Mg:{"AZ91 (Mg-9Al-0.7Zn-0.2Mn)":{Al:9,Zn:.7,Mn:.2},"AZ31 (Mg-3Al-1Zn-0.3Mn)":{Al:3,Zn:1,Mn:.3},"WE43 (Mg-4Y-3Nd-0.5Zr)":{Y:4,Nd:3,Zr:.5}},
+Zn:{"ZA-8 (Zn-8Al-1Cu-0.02Mg)":{Al:8,Cu:1,Mg:.02},"Zamak 3 (Zn-4Al-0.04Mg)":{Al:4,Mg:.04}}};
+
+const cap=s=>{s=s.trim();return s.charAt(0).toUpperCase()+s.slice(1).toLowerCase()};
+const baseSym=()=>$("base").value==="X"?cap($("osym").value):$("base").value;
+const fc=m=>Object.entries(m.c).map(([k,v])=>v+"% "+k).join(", ");
+
+function options(el,b){
+ const o=MA.filter(m=>m.f===b&&el in m.c);
+ if(el in PURE&&el!==b){
+  const has=o.some(m=>Object.keys(m.c).length===1&&m.n.startsWith(el));
+  if(!has)o.push({n:el+" (pure metal)",f:"pure",c:{[el]:PURE[el]},p:PREF_PURE.includes(el)?1:0});
+ }
+ return o;
+}
+function fillOpts(row,pickPref){
+ const el=cap(row.querySelector(".el").value),sel=row.querySelector("select");
+ const o=options(el,baseSym());
+ const keep=sel.value;
+ sel.innerHTML=o.map((m,i)=>`<option value="${i}">${m.n} (${fc(m)})</option>`).join("")+`<option value="c">Custom master alloy…</option>`;
+ let idx=o.findIndex(m=>m.p);if(idx<0)idx=o.length?0:"c";
+ sel.value=(pickPref||keep===""||!keep)?idx:keep;
+ if(sel.selectedIndex<0)sel.value=idx;
+ row.querySelector(".cu").hidden=sel.value!=="c";
+}
+function addRow(el="",pct=""){
+ const r=document.createElement("div");r.className="row";
+ r.innerHTML=`<input class="el" placeholder="Cu" maxlength="2" value="${el}"><input class="pc" type="number" step="any" min="0" placeholder="wt%" value="${pct}"><select></select><button class="x" title="Remove" aria-label="Remove">✕</button>
+ <div class="cu" hidden><input class="cn" placeholder="Name (optional)" style="width:49%"> <input class="cp" type="number" step="any" placeholder="% of element" style="width:49%"></div>
+ <div class="rec" hidden><input class="rv" type="number" step="any" placeholder="Recovery %" title="Recovery %"></div>`;
+ $("rows").appendChild(r);
+ r.querySelector(".el").addEventListener("change",()=>{fillOpts(r,true);setRec(r)});
+ r.querySelector("select").addEventListener("change",e=>{r.querySelector(".cu").hidden=e.target.value!=="c"});
+ r.querySelector(".x").addEventListener("click",()=>r.remove());
+ fillOpts(r,true);setRec(r);
+}
+function setRec(r){
+ const rc=r.querySelector(".rec"),on=$("rc").checked;rc.hidden=!on;
+ const el=cap(r.querySelector(".el").value);
+ if(on)r.querySelector(".rv").value=TR[el]||100;
+}
+function loadBase(){
+ const b=baseSym();
+ const p=PRE[b]||{};
+ $("pre").innerHTML=`<option value="">None</option>`+Object.keys(p).map(k=>`<option>${k}</option>`).join("");
+ document.querySelectorAll(".row").forEach(r=>fillOpts(r,true));
+}
+$("base").innerHTML=Object.entries(BASES).map(([k,v])=>`<option value="${k}">${v[0]} (${k})</option>`).join("")+`<option value="X">Other…</option>`;
+$("base").addEventListener("change",()=>{
+ const x=$("base").value==="X";$("oth").hidden=!x;
+ if(!x)$("pur").value=BASES[$("base").value][1];
+ loadBase();
+});
+$("osym").addEventListener("change",loadBase);
+$("pre").addEventListener("change",()=>{
+ const c=(PRE[baseSym()]||{})[$("pre").value];if(!c)return;
+ $("rows").innerHTML="";
+ Object.entries(c).forEach(([e,v])=>addRow(e,v));
+});
+$("add").addEventListener("click",()=>addRow());
+$("sug").addEventListener("click",()=>document.querySelectorAll(".row").forEach(r=>fillOpts(r,true)));
+$("rc").addEventListener("change",()=>document.querySelectorAll(".row").forEach(setRec));
+
+let report="";
+function calc(){
+ const err=$("err");err.textContent="";
+ const b=baseSym();
+ if(!/^[A-Z][a-z]?$/.test(b)){err.textContent="Enter a valid base metal symbol.";return}
+ const pur=parseFloat($("pur").value);
+ if(!(pur>=50&&pur<=100)){err.textContent="Purity must be between 50 and 100 %.";return}
+ const W=parseFloat($("wt").value)*parseFloat($("un").value);
+ if(!(W>0)){err.textContent="Enter a positive casting weight.";return}
+ const useRec=$("rc").checked;
+ const items=[],seen={};let sum=0;
+ for(const r of document.querySelectorAll(".row")){
+  const el=cap(r.querySelector(".el").value),pct=parseFloat(r.querySelector(".pc").value);
+  if(!el&&isNaN(pct))continue;
+  if(!/^[A-Z][a-z]?$/.test(el)){err.textContent="Invalid element symbol: “"+el+"”.";return}
+  if(el===b){err.textContent="Do not enter the base metal; it is the balance.";return}
+  if(!(pct>0)){err.textContent="Enter a positive wt% for "+el+".";return}
+  if(seen[el]){err.textContent=el+" is entered twice.";return}
+  seen[el]=1;sum+=pct;
+  const o=options(el,b),sv=r.querySelector("select").value;let m;
+  if(sv==="c"){
+   const cp=parseFloat(r.querySelector(".cp").value);
+   if(!(cp>0&&cp<=100)){err.textContent="Enter the % of "+el+" in the custom master alloy.";return}
+   m={n:r.querySelector(".cn").value.trim()||("Custom "+el+" master"),c:{[el]:cp}};
+  }else if(o[sv])m=o[sv];
+  else{err.textContent="Choose a master alloy for "+el+".";return}
+  const rv=useRec?parseFloat(r.querySelector(".rv").value):100;
+  if(!(rv>0&&rv<=100)){err.textContent="Recovery for "+el+" must be 1–100 %.";return}
+  items.push({el,pct,m,rv});
+ }
+ if(!items.length){err.textContent="Add at least one alloying element.";return}
+ if(sum>=100){err.textContent="Total alloying content must be below 100 wt%.";return}
+ const recOf=x=>{const i=items.find(t=>t.el===x);return(i?i.rv:(useRec?(TR[x]||100):100))/100};
+ const sup={},adds=[],notes=[];
+ for(const t of items){
+  const need=W*t.pct/100-(sup[t.el]||0);
+  if(need<=1e-9){notes.push(t.el+" is already supplied by another master alloy.");continue}
+  const mass=need/(t.m.c[t.el]/100*t.rv/100);
+  for(const x in t.m.c)sup[x]=(sup[x]||0)+mass*t.m.c[x]/100*recOf(x);
+  adds.push({n:t.m.n,el:t.el,mass});
+ }
+ const bc=W-adds.reduce((s,a)=>s+a.mass,0);
+ if(bc<=0){err.textContent="Master alloy mass exceeds the casting weight. Check the composition.";return}
+ const imp=bc*(100-pur)/100,k=W/1000,both=Math.abs(W-1000)>1e-9;
+ const f=(v,d=2)=>v.toFixed(d);
+ const rows=[[`${b} base (${pur}%)`,"balance",bc],...adds.map(a=>[a.n,a.el,a.mass])];
+ const tot=rows.reduce((s,r)=>s+r[2],0);
+ const alloySum=Object.values(sup).reduce((s,v)=>s+v,0)/W*100;
+ let h=`<div class="tw"><table><tr><th>Charge material</th><th>Supplies</th><th>Per 1000 g</th>${both?`<th>For ${+W.toFixed(2)} g</th>`:""}</tr>`;
+ let t=`Melt charge: ${b} (${pur}% pure), casting ${+W.toFixed(2)} g\n`;
+ rows.forEach((r,i)=>{
+  h+=`<tr><td>${r[0]}</td><td>${r[1]}</td><td${i?"":' class="big"'}>${f(r[2]/k)} g</td>${both?`<td>${f(r[2])} g</td>`:""}</tr>`;
+  t+=`${r[0]} [${r[1]}]: ${f(r[2]/k)} g per 1000 g`+(both?`, ${f(r[2])} g for ${+W.toFixed(2)} g`:"")+"\n";
+ });
+ h+=`<tr class="t"><td>Total charge</td><td></td><td>${f(tot/k)} g</td>${both?`<td>${f(tot)} g</td>`:""}</tr></table></div>`;
+ h+=`<h2 style="margin-top:18px">Expected final composition (wt%)</h2><div class="tw"><table><tr><th>Element</th><th>Target</th><th>Achieved</th></tr>`;
+ items.forEach(i=>{h+=`<tr><td>${i.el}</td><td>${i.pct}</td><td>${f((sup[i.el]||0)/W*100,3)}</td></tr>`});
+ Object.keys(sup).filter(x=>!seen[x]).forEach(x=>{h+=`<tr><td>${x} (incidental)</td><td>–</td><td>${f(sup[x]/W*100,3)}</td></tr>`});
+ h+=`<tr class="t"><td>${b} (balance)</td><td></td><td>${f(100-alloySum,3)}</td></tr></table></div>`;
+ h+=`<p class="note">Base ingot impurities: about ${f(imp/W*100,3)} wt% of the casting (${f(imp/k)} g per 1000 g).${useRec?" Typical or entered recovery losses are included.":" No melt losses assumed (100 % recovery)."} Master alloys are assumed to be balance = base metal. Add volatile elements such as Mg and Zn last, and check the chemistry by spectrometer before pouring.</p>`;
+ notes.forEach(n=>h+=`<p class="note">Note: ${n}</p>`);
+ $("res").innerHTML=h;$("out").hidden=false;
+ report=t+`Achieved: `+items.map(i=>i.el+" "+f((sup[i.el]||0)/W*100,3)).join(", ")+`; balance ${b} ${f(100-alloySum,3)} wt%`;
+ $("out").scrollIntoView({behavior:"smooth"});
+}
+$("go").addEventListener("click",calc);
+$("cp").addEventListener("click",()=>{
+ const b=$("cp");
+ const ok=()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy report",1500)};
+ try{navigator.clipboard.writeText(report).then(ok,()=>{b.textContent="Copy not allowed here"})}catch(e){b.textContent="Copy not allowed here"}
+});
+addRow("Cu",4.4);addRow("Mg",1.5);addRow("Mn",0.6);
+$("pur").value=BASES.Al[1];loadBase();
+</script>
+</body>
+</html>
