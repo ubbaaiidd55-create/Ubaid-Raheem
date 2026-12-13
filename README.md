@@ -1,2 +1,0 @@
-# Ubaid-Raheem
-Calculator
